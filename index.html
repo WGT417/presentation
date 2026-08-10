@@ -31,7 +31,7 @@
 <script>
 // ================= 설정 =================
 // ↓↓↓ 여기에 GAS 웹앱 배포 URL(/exec)을 붙여넣으세요 ↓↓↓
-const GAS_URL = "https://script.google.com/macros/s/AKfycby1zdlXhEzzLJqgvwCaK0-ZnQ_YS6ewkLrKKSWbbt37q9uM51ozTRAEpIcijfCpbpY/exec";
+const GAS_URL = "PASTE_YOUR_GAS_WEB_APP_URL_HERE";
 // 예: https://script.google.com/macros/s/AKfy...../exec
 
 const DB_THRESHOLD = 65; // dB 만점 기준(참고용 표시). 실제 채점은 교사 화면 설정값 사용
@@ -158,8 +158,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
   $('selName').addEventListener('change', refreshStart);
   $('micBtn').addEventListener('click', requestMic);
   $('startBtn').addEventListener('click', ()=>{
-    const s=roster.find(x=>String(x.학번)===String($('selName').value));
-    if(s) enterStage({classId:$('selClass').value, studentId:s.학번, name:s.이름});
+    const s=roster.find(x=>String(x.번호)===String($('selName').value));
+    if(s) enterStage({classId:$('selClass').value, studentId:s.번호, name:s.이름});
   });
 });
 
@@ -173,7 +173,7 @@ async function loadNames(){
     const res=await apiGetStudentList(cid);
     roster=(res&&res.students)||[];
     if(!roster.length){ sel.innerHTML='<option value="">명렬이 비어 있습니다</option>'; return; }
-    sel.innerHTML='<option value="">이름 선택</option>'+roster.map(s=>`<option value="${s.학번}">${s.학번} ${s.이름}</option>`).join('');
+    sel.innerHTML='<option value="">이름 선택</option>'+roster.map(s=>`<option value="${s.번호}">${s.번호}번 ${s.이름}</option>`).join('');
   }catch(e){
     sel.innerHTML='<option value="">불러오기 실패</option>';
     toast('명렬 불러오기 실패: '+(e&&e.message?e.message:e),'error');
@@ -217,7 +217,7 @@ function enterStage(info){
   current=info; selectedTopic=null;
   $('selView').classList.add('hidden');
   const stage=$('stageView'); stage.classList.remove('hidden'); stage.classList.add('flex');
-  $('badge').textContent=classLabel(info.classId)+' · '+info.studentId+' '+info.name;
+  $('badge').textContent=classLabel(info.classId)+' · '+info.studentId+'번 '+info.name;
 
   const box=$('topicOpts');
   box.innerHTML=Object.keys(TOPICS).map(k=>`<button data-topic="${k}" class="topic-opt btn text-left px-5 py-4 rounded-2xl border-2 border-slate-200 bg-white/70 font-semibold hover:border-indigo-300">${TOPICS[k]}</button>`).join('');
@@ -343,7 +343,7 @@ async function finalize(){
 }
 
 function blobToBase64(blob){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onloadend=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); }); }
-function downloadFallback(blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=current.studentId+'_'+current.name+'.webm'; document.body.appendChild(a); a.click(); a.remove(); }
+function downloadFallback(blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=classLabel(current.classId).replace(/ /g,'')+current.studentId+'번_'+current.name+'.webm'; document.body.appendChild(a); a.click(); a.remove(); }
 
 function resetForNext(){
   window.removeEventListener('keydown', keyHandler);
