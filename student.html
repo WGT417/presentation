@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>발표 수행평가 · 학생</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  body{
+    font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, #c7d2fe55, transparent),
+      radial-gradient(1000px 600px at 110% 10%, #99f6e455, transparent),
+      linear-gradient(180deg,#f1f5f9,#e2e8f0);
+    min-height:100vh; color:#1E293B;
+  }
+  .glass{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.6);box-shadow:0 10px 30px -10px rgba(30,41,59,.25);}
+  .glass-dark{background:linear-gradient(135deg,#312E81,#4F46E5);color:#fff;box-shadow:0 20px 40px -12px rgba(49,46,129,.5);}
+  .btn{transition:all .15s ease;user-select:none;} .btn:active{transform:scale(.97);}
+  .timer-num{font-variant-numeric:tabular-nums;letter-spacing:.02em;}
+  .fade-in{animation:fade .3s ease;} @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+  .pulse-rec{animation:pulse 1.2s infinite;} @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  .db-bar{transition:width .1s linear, background-color .2s;}
+  .toast{animation:slideup .3s ease;} @keyframes slideup{from{opacity:0;transform:translate(-50%,20px);}to{opacity:1;transform:translate(-50%,0);}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;}}
+</style>
+</head>
+<body>
+
+<script>
+// ================= 설정 =================
+// ↓↓↓ 여기에 GAS 웹앱 배포 URL(/exec)을 붙여넣으세요 ↓↓↓
+const GAS_URL = "https://script.google.com/macros/s/AKfycby1zdlXhEzzLJqgvwCaK0-ZnQ_YS6ewkLrKKSWbbt37q9uM51ozTRAEpIcijfCpbpY/exec";
+// 예: https://script.google.com/macros/s/AKfy...../exec
+
+const DB_THRESHOLD = 65; // dB 만점 기준(참고용 표시). 실제 채점은 교사 화면 설정값 사용
+const CLASSES = ['3-1','3-2','3-3','3-4','3-5','3-6','3-7','3-8'];
+const TOPICS = {
+  '1':'① 고교 진학 후 학업 계획',
+  '2':'② 내가 가장 사랑하는 책과 명대사',
+  '3':'③ 나에게 가장 큰 영향을 준 사람'
+};
+function classLabel(c){ return '3학년 '+c.split('-')[1]+'반'; }
+
+// ================= GAS 통신 (fetch) =================
+// 명렬 조회: GET (?api=getStudentList&classId=3-4)
+async function apiGetStudentList(classId){
+  const url = GAS_URL + '?api=getStudentList&classId=' + encodeURIComponent(classId);
+  const res = await fetch(url, { method:'GET' });
+  return await res.json();
+}
+// 녹음/데이터 저장: POST (text/plain 으로 보내 CORS 프리플라이트 회피)
+async function apiSaveStudentAudio(data){
+  const res = await fetch(GAS_URL, {
+    method:'POST',
+    headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+    body: JSON.stringify({ api:'saveStudentAudio', data:data })
+  });
+  return await res.json();
+}
+
+function toast(msg, kind){
+  const el=document.createElement('div');
+  const bg = kind==='error' ? 'linear-gradient(135deg,#dc2626,#b91c1c)' :
+             kind==='warn'  ? 'linear-gradient(135deg,#d97706,#b45309)' :
+                              'linear-gradient(135deg,#0f766e,#15803d)';
+  el.className='toast fixed left-1/2 bottom-8 z-50 px-6 py-3 rounded-2xl text-white font-semibold shadow-2xl';
+  el.style.background=bg; el.style.transform='translateX(-50%)'; el.textContent=msg;
+  document.body.appendChild(el);
+  setTimeout(()=>{el.style.transition='opacity .4s';el.style.opacity='0';setTimeout(()=>el.remove(),400);}, kind==='error'?4200:2600);
+}
+</script>
+
+<!-- 학생 식별 화면 -->
+<div id="selView" class="min-h-screen flex items-center justify-center p-6 fade-in">
+  <div class="glass rounded-3xl p-8 w-full max-w-md">
+    <div class="text-center mb-6">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl glass-dark mb-3"><i class="fa-solid fa-microphone-lines text-2xl"></i></div>
+      <h1 class="text-2xl font-bold">발표 준비</h1>
+      <p class="text-slate-500 mt-1 text-sm">본인의 반과 이름을 선택하세요</p>
+    </div>
+    <label class="block text-sm font-semibold text-slate-600 mb-1">반</label>
+    <select id="selClass" class="w-full mb-4 px-4 py-3 rounded-xl border border-slate-300 bg-white/80 focus:ring-2 focus:ring-indigo-400 outline-none"></select>
+    <label class="block text-sm font-semibold text-slate-600 mb-1">이름</label>
+    <select id="selName" class="w-full mb-4 px-4 py-3 rounded-xl border border-slate-300 bg-white/80 focus:ring-2 focus:ring-indigo-400 outline-none"><option value="">반을 먼저 선택하세요</option></select>
+
+    <div id="micRow" class="mb-4">
+      <button id="micBtn" class="btn w-full py-3 rounded-xl bg-white/80 border border-slate-300 font-semibold text-slate-700 hover:bg-white"><i class="fa-solid fa-microphone mr-2"></i>마이크 권한 허용하기</button>
+      <p id="micStatus" class="text-xs text-slate-400 mt-1.5 text-center">녹음을 위해 먼저 마이크를 허용해 주세요</p>
+    </div>
+
+    <button id="startBtn" class="btn glass-dark w-full py-4 rounded-2xl font-bold text-lg disabled:opacity-40" disabled>발표 시작하기</button>
+  </div>
+</div>
+
+<!-- 발표 화면 -->
+<div id="stageView" class="hidden min-h-screen flex-col items-center justify-center p-6">
+  <div class="w-full max-w-2xl">
+    <div class="text-center mb-5"><span id="badge" class="inline-block px-4 py-1.5 rounded-full glass text-slate-700 font-semibold text-sm"></span></div>
+
+    <div id="topicBox" class="glass rounded-3xl p-6 mb-5 fade-in">
+      <p class="text-center text-sm font-semibold text-slate-500 mb-3"><i class="fa-solid fa-list-check mr-1"></i> 발표 주제를 선택하세요</p>
+      <div id="topicOpts" class="grid gap-3"></div>
+    </div>
+
+    <div class="glass rounded-3xl p-8 text-center">
+      <div id="recDot" class="hidden justify-center items-center gap-2 mb-3 text-red-600 font-bold"><span class="w-3 h-3 rounded-full bg-red-600 pulse-rec inline-block"></span> 녹음 중</div>
+      <div id="timer" class="timer-num text-7xl md:text-8xl font-black text-slate-800 mb-2">0:00</div>
+      <p class="text-slate-400 text-sm mb-5">권장 발표 시간 · 1분 (55~65초)</p>
+      <div class="mb-6">
+        <div class="flex justify-between text-xs text-slate-400 mb-1"><span>음성 크기</span><span id="dbNow">-- dB</span></div>
+        <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden"><div id="dbBar" class="db-bar h-full rounded-full bg-teal-500" style="width:0%"></div></div>
+      </div>
+      <button id="recBtn" class="btn glass-dark w-full py-5 rounded-2xl font-bold text-xl"><i class="fa-solid fa-circle mr-2 text-red-400"></i> 녹음 시작</button>
+      <p id="stopHint" class="hidden text-slate-500 text-sm mt-4">발표가 끝나면 <b class="px-2 py-0.5 bg-slate-800 text-white rounded">스페이스바</b>를 누르세요</p>
+    </div>
+  </div>
+</div>
+
+<!-- R키 복구 팝업 -->
+<div id="recoverPop" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+  <div class="glass rounded-3xl p-8 text-center max-w-sm mx-6 fade-in">
+    <i class="fa-solid fa-rotate-left text-4xl text-amber-500 mb-3"></i>
+    <h3 class="text-xl font-bold mb-1">발표를 멈췄습니다</h3>
+    <p class="text-slate-600 mb-4">실수라면 <b class="px-2 py-0.5 bg-amber-500 text-white rounded">R</b> 키를 눌러 이어서 발표하세요</p>
+    <div class="text-5xl font-black text-amber-500 timer-num" id="recoverCount">3</div>
+    <p class="text-xs text-slate-400 mt-2">시간이 지나면 자동으로 저장됩니다</p>
+  </div>
+</div>
+
+<!-- 저장 중 -->
+<div id="saving" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+  <div class="glass rounded-3xl p-8 text-center max-w-sm mx-6">
+    <i class="fa-solid fa-spinner fa-spin text-4xl text-indigo-500 mb-3"></i>
+    <p class="font-semibold text-lg">저장하는 중입니다…</p>
+    <p class="text-slate-400 text-sm mt-1">잠시만 기다려 주세요</p>
+  </div>
+</div>
+
+<script>
+// ================= 상태 =================
+let roster=[], micGranted=false, current=null, selectedTopic=null, recording=false;
+let stream=null, recorder=null, chunks=[], ctx=null, analyser=null, rafDb=null, rafTimer=null;
+let accMs=0, startT=0, running=false, dbSum=0, dbCount=0;
+let recoverTimer=null, recoverInterval=null, awaitingRecover=false;
+
+const $ = id => document.getElementById(id);
+
+// ================= 초기화 =================
+document.addEventListener('DOMContentLoaded', ()=>{
+  if(GAS_URL.indexOf('PASTE_')===0){
+    toast('GAS_URL이 설정되지 않았습니다. 코드 상단에 배포 주소를 넣으세요.','error');
+  }
+  $('selClass').innerHTML='<option value="">반 선택</option>'+CLASSES.map(c=>`<option value="${c}">${classLabel(c)}</option>`).join('');
+
+  $('selClass').addEventListener('change', loadNames);
+  $('selName').addEventListener('change', refreshStart);
+  $('micBtn').addEventListener('click', requestMic);
+  $('startBtn').addEventListener('click', ()=>{
+    const s=roster.find(x=>String(x.학번)===String($('selName').value));
+    if(s) enterStage({classId:$('selClass').value, studentId:s.학번, name:s.이름});
+  });
+});
+
+function refreshStart(){ $('startBtn').disabled = !($('selName').value && micGranted); }
+
+async function loadNames(){
+  const sel=$('selName'); sel.innerHTML='<option value="">불러오는 중…</option>'; refreshStart();
+  const cid=$('selClass').value;
+  if(!cid){ sel.innerHTML='<option value="">반을 먼저 선택하세요</option>'; return; }
+  try{
+    const res=await apiGetStudentList(cid);
+    roster=(res&&res.students)||[];
+    if(!roster.length){ sel.innerHTML='<option value="">명렬이 비어 있습니다</option>'; return; }
+    sel.innerHTML='<option value="">이름 선택</option>'+roster.map(s=>`<option value="${s.학번}">${s.학번} ${s.이름}</option>`).join('');
+  }catch(e){
+    sel.innerHTML='<option value="">불러오기 실패</option>';
+    toast('명렬 불러오기 실패: '+(e&&e.message?e.message:e),'error');
+  }
+}
+
+// ================= 마이크 권한 =================
+async function requestMic(){
+  const btn=$('micBtn'), st=$('micStatus');
+  btn.disabled=true; st.textContent='권한 요청 중… 팝업에서 "허용"을 눌러주세요';
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    micGranted=false; btn.disabled=false;
+    st.innerHTML='<span class="text-rose-500">이 브라우저는 마이크를 지원하지 않습니다. 크롬을 사용해 주세요.</span>';
+    return;
+  }
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:true});
+    s.getTracks().forEach(t=>t.stop());
+    micGranted=true;
+    btn.innerHTML='<i class="fa-solid fa-circle-check mr-2"></i>마이크 허용됨';
+    btn.classList.remove('bg-white/80','border-slate-300','text-slate-700');
+    btn.classList.add('bg-emerald-50','border-emerald-300','text-emerald-700');
+    st.textContent='마이크가 준비되었습니다';
+  }catch(e){
+    micGranted=false; btn.disabled=false;
+    const name=(e&&e.name)||'Error';
+    btn.innerHTML='<i class="fa-solid fa-microphone-slash mr-2"></i>다시 허용하기';
+    if(name==='NotAllowedError'||name==='SecurityError'){
+      st.innerHTML='<span class="text-rose-500">권한이 거부되었습니다. 주소창 오른쪽 마이크 아이콘 → 허용으로 바꾼 뒤 다시 눌러주세요.</span>';
+    }else if(name==='NotFoundError'){
+      st.innerHTML='<span class="text-rose-500">마이크 장치를 찾을 수 없습니다. 연결을 확인해 주세요.</span>';
+    }else{
+      st.innerHTML='<span class="text-rose-500">마이크 오류('+name+'). 다시 시도해 주세요.</span>';
+    }
+  }
+  refreshStart();
+}
+
+// ================= 발표 단계 =================
+function enterStage(info){
+  current=info; selectedTopic=null;
+  $('selView').classList.add('hidden');
+  const stage=$('stageView'); stage.classList.remove('hidden'); stage.classList.add('flex');
+  $('badge').textContent=classLabel(info.classId)+' · '+info.studentId+' '+info.name;
+
+  const box=$('topicOpts');
+  box.innerHTML=Object.keys(TOPICS).map(k=>`<button data-topic="${k}" class="topic-opt btn text-left px-5 py-4 rounded-2xl border-2 border-slate-200 bg-white/70 font-semibold hover:border-indigo-300">${TOPICS[k]}</button>`).join('');
+  box.querySelectorAll('.topic-opt').forEach(b=>{
+    b.addEventListener('click',()=>{
+      if(recording) return;
+      selectedTopic=b.dataset.topic;
+      box.querySelectorAll('.topic-opt').forEach(x=>{x.classList.remove('border-indigo-500','bg-indigo-50');x.classList.add('border-slate-200');});
+      b.classList.add('border-indigo-500','bg-indigo-50'); b.classList.remove('border-slate-200');
+    });
+  });
+
+  resetTimer();
+  $('recBtn').onclick=startRecording;
+  window.addEventListener('keydown', keyHandler);
+}
+
+function resetTimer(){
+  accMs=0; running=false; dbSum=0; dbCount=0;
+  $('timer').textContent='0:00'; $('dbBar').style.width='0%'; $('dbNow').textContent='-- dB';
+  $('recDot').classList.add('hidden'); $('recDot').classList.remove('flex'); $('stopHint').classList.add('hidden');
+}
+
+async function startRecording(){
+  if(recording) return;
+  if(!selectedTopic){ toast('먼저 발표 주제를 선택하세요','warn'); return; }
+  try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ toast('마이크를 사용할 수 없습니다','error'); return; }
+
+  document.querySelectorAll('.topic-opt').forEach(b=>b.classList.add('opacity-50','pointer-events-none'));
+  chunks=[];
+  let mime='audio/webm';
+  if(window.MediaRecorder && MediaRecorder.isTypeSupported){
+    if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mime='audio/webm;codecs=opus';
+    else if(MediaRecorder.isTypeSupported('audio/webm')) mime='audio/webm';
+    else if(MediaRecorder.isTypeSupported('audio/ogg')) mime='audio/ogg';
+  }
+  recorder=new MediaRecorder(stream, {mimeType:mime});
+  recorder.ondataavailable=e=>{ if(e.data&&e.data.size>0) chunks.push(e.data); };
+  recorder.onstop=finalize;
+  recorder.start(200);
+
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const src=ctx.createMediaStreamSource(stream);
+  analyser=ctx.createAnalyser(); analyser.fftSize=1024; src.connect(analyser);
+  measureDb();
+
+  startT=performance.now(); running=true; recording=true; tickTimer();
+  $('recBtn').innerHTML='<i class="fa-solid fa-square mr-2"></i> 발표 중…';
+  $('recBtn').classList.add('opacity-60','pointer-events-none');
+  $('recDot').classList.remove('hidden'); $('recDot').classList.add('flex');
+  $('stopHint').classList.remove('hidden');
+}
+
+function measureDb(){
+  const buf=new Uint8Array(analyser.fftSize);
+  const loop=()=>{
+    if(!ctx) return;
+    analyser.getByteTimeDomainData(buf);
+    let sum=0; for(let i=0;i<buf.length;i++){ const v=(buf[i]-128)/128; sum+=v*v; }
+    const rms=Math.sqrt(sum/buf.length);
+    let db=20*Math.log10(rms)+94; if(!isFinite(db)||db<0) db=0;
+    if(running){ dbSum+=db; dbCount++; }
+    const pct=Math.max(0,Math.min(100,(db/90)*100));
+    const bar=$('dbBar'); bar.style.width=pct+'%';
+    bar.style.backgroundColor = db>=DB_THRESHOLD ? '#0f766e' : '#f59e0b';
+    $('dbNow').textContent=Math.round(db)+' dB';
+    rafDb=requestAnimationFrame(loop);
+  };
+  loop();
+}
+
+function tickTimer(){
+  const update=()=>{ const ms=accMs+(running?performance.now()-startT:0); $('timer').textContent=fmt(ms); rafTimer=requestAnimationFrame(update); };
+  update();
+}
+function fmt(ms){ const s=Math.floor(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+
+function keyHandler(e){
+  if(e.code==='Space'){ e.preventDefault(); if(recording&&!awaitingRecover) attemptStop(); }
+  else if((e.code==='KeyR'||e.key==='r'||e.key==='R') && awaitingRecover){ e.preventDefault(); doRecover(); }
+}
+
+function attemptStop(){
+  if(!recorder||recorder.state!=='recording'){ finishAndSave(); return; }
+  awaitingRecover=true; recorder.pause();
+  accMs+=performance.now()-startT; running=false;
+  $('recoverPop').classList.remove('hidden');
+  let n=3; $('recoverCount').textContent=n;
+  recoverInterval=setInterval(()=>{ n--; $('recoverCount').textContent=n; if(n<=0) clearInterval(recoverInterval); },1000);
+  recoverTimer=setTimeout(()=>{ endRecover(); finishAndSave(); },3000);
+}
+function doRecover(){ endRecover(); if(recorder&&recorder.state==='paused') recorder.resume(); startT=performance.now(); running=true; toast('발표를 이어서 진행합니다','warn'); }
+function endRecover(){ awaitingRecover=false; clearTimeout(recoverTimer); clearInterval(recoverInterval); $('recoverPop').classList.add('hidden'); }
+function finishAndSave(){ if(recorder&&(recorder.state==='recording'||recorder.state==='paused')) recorder.stop(); }
+
+async function finalize(){
+  cancelAnimationFrame(rafDb); cancelAnimationFrame(rafTimer);
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  if(ctx){ try{ctx.close();}catch(e){} ctx=null; }
+
+  const timeSec=Math.round(accMs/1000);
+  const avgDb=dbCount?Math.round(dbSum/dbCount):0;
+  const blob=new Blob(chunks,{type:(chunks[0]&&chunks[0].type)||'audio/webm'});
+
+  $('saving').classList.remove('hidden');
+  const base64=await blobToBase64(blob);
+  const payload={ classId:current.classId, studentId:current.studentId, name:current.name,
+    topic:selectedTopic, timeSec:timeSec, avgDb:avgDb, audioBase64:base64, mimeType:blob.type, ext:'webm' };
+  try{
+    const res=await apiSaveStudentAudio(payload);
+    $('saving').classList.add('hidden');
+    if(res&&res.ok){
+      if(!res.uploaded){ downloadFallback(blob); toast('저장됨. 녹음은 이 컴퓨터에 내려받았습니다','warn'); }
+      else toast('발표가 완료되었습니다');
+      setTimeout(resetForNext,1200);
+    } else throw new Error(res&&res.error||'저장 실패');
+  }catch(e){
+    $('saving').classList.add('hidden'); downloadFallback(blob);
+    toast('네트워크 오류. 녹음을 이 컴퓨터에 내려받았습니다','error');
+    setTimeout(resetForNext,1600);
+  }
+}
+
+function blobToBase64(blob){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onloadend=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); }); }
+function downloadFallback(blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=current.studentId+'_'+current.name+'.webm'; document.body.appendChild(a); a.click(); a.remove(); }
+
+function resetForNext(){
+  window.removeEventListener('keydown', keyHandler);
+  recorder=null; chunks=[]; recording=false; current=null; selectedTopic=null;
+  const stage=$('stageView'); stage.classList.add('hidden'); stage.classList.remove('flex');
+  const rb=$('recBtn'); rb.innerHTML='<i class="fa-solid fa-circle mr-2 text-red-400"></i> 녹음 시작'; rb.classList.remove('opacity-60','pointer-events-none');
+  $('selView').classList.remove('hidden');
+  $('selName').value=''; $('startBtn').disabled=true;
+}
+</script>
+</body>
+</html>
