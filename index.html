@@ -27,11 +27,12 @@
 </style>
 </head>
 <body>
+<div style="position:fixed;right:8px;bottom:8px;z-index:9999;font-size:10px;color:#94a3b8">student v2 · 번호</div>
 
 <script>
 // ================= 설정 =================
 // ↓↓↓ 여기에 GAS 웹앱 배포 URL(/exec)을 붙여넣으세요 ↓↓↓
-const GAS_URL = "https://script.google.com/macros/s/AKfycby1zdlXhEzzLJqgvwCaK0-ZnQ_YS6ewkLrKKSWbbt37q9uM51ozTRAEpIcijfCpbpY/exec";
+const GAS_URL = "PASTE_YOUR_GAS_WEB_APP_URL_HERE";
 // 예: https://script.google.com/macros/s/AKfy...../exec
 
 const DB_THRESHOLD = 65; // dB 만점 기준(참고용 표시). 실제 채점은 교사 화면 설정값 사용
@@ -158,10 +159,17 @@ document.addEventListener('DOMContentLoaded', ()=>{
   $('selName').addEventListener('change', refreshStart);
   $('micBtn').addEventListener('click', requestMic);
   $('startBtn').addEventListener('click', ()=>{
-    const s=roster.find(x=>String(x.번호)===String($('selName').value));
-    if(s) enterStage({classId:$('selClass').value, studentId:s.번호, name:s.이름});
+    const s=roster.find(x=>String(stuNo(x))===String($('selName').value));
+    if(s) enterStage({classId:$('selClass').value, studentId:stuNo(s), name:s.이름});
   });
 });
+
+// 번호 읽기 (최신 '번호' 우선, 옛 데이터의 '학번'도 대비)
+function stuNo(s){
+  if(s.번호!==undefined && s.번호!=='') return s.번호;
+  if(s.학번!==undefined && s.학번!=='') return s.학번;
+  return '';
+}
 
 function refreshStart(){ $('startBtn').disabled = !($('selName').value && micGranted); }
 
@@ -173,7 +181,10 @@ async function loadNames(){
     const res=await apiGetStudentList(cid);
     roster=(res&&res.students)||[];
     if(!roster.length){ sel.innerHTML='<option value="">명렬이 비어 있습니다</option>'; return; }
-    sel.innerHTML='<option value="">이름 선택</option>'+roster.map(s=>`<option value="${s.번호}">${s.번호}번 ${s.이름}</option>`).join('');
+    sel.innerHTML='<option value="">이름 선택</option>'+roster.map(s=>{
+      const no=stuNo(s);
+      return `<option value="${no}">${no}번 ${s.이름}</option>`;
+    }).join('');
   }catch(e){
     sel.innerHTML='<option value="">불러오기 실패</option>';
     toast('명렬 불러오기 실패: '+(e&&e.message?e.message:e),'error');
