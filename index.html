@@ -32,7 +32,7 @@
 <script>
 // ================= 설정 =================
 // ↓↓↓ 여기에 GAS 웹앱 배포 URL(/exec)을 붙여넣으세요 ↓↓↓
-const GAS_URL = "https://script.google.com/macros/s/AKfycby1zdlXhEzzLJqgvwCaK0-ZnQ_YS6ewkLrKKSWbbt37q9uM51ozTRAEpIcijfCpbpY/exec";
+const GAS_URL = "PASTE_YOUR_GAS_WEB_APP_URL_HERE";
 // 예: https://script.google.com/macros/s/AKfy...../exec
 
 const DB_THRESHOLD = 65; // dB 만점 기준(참고용 표시). 실제 채점은 교사 화면 설정값 사용
@@ -108,7 +108,7 @@ function toast(msg, kind){
     <div class="glass rounded-3xl p-8 text-center">
       <div id="recDot" class="hidden justify-center items-center gap-2 mb-3 text-red-600 font-bold"><span class="w-3 h-3 rounded-full bg-red-600 pulse-rec inline-block"></span> 녹음 중</div>
       <div id="timer" class="timer-num text-7xl md:text-8xl font-black text-slate-800 mb-2">0:00</div>
-      <p class="text-slate-400 text-sm mb-5">권장 발표 시간 · 1분 (55~65초)</p>
+      <p class="text-slate-400 text-sm mb-5">권장 발표 시간 · 1분 30초 (85~95초)</p>
       <div class="mb-6">
         <div class="flex justify-between text-xs text-slate-400 mb-1"><span>음성 크기</span><span id="dbNow">-- dB</span></div>
         <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden"><div id="dbBar" class="db-bar h-full rounded-full bg-teal-500" style="width:0%"></div></div>
