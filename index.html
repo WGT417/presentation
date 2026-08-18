@@ -27,12 +27,12 @@
 </style>
 </head>
 <body>
-<div style="position:fixed;right:8px;bottom:8px;z-index:9999;font-size:10px;color:#94a3b8">student v2 · 번호</div>
+<div style="position:fixed;right:8px;bottom:8px;z-index:9999;font-size:10px;color:#94a3b8">student v3 · 발화평균dB</div>
 
 <script>
 // ================= 설정 =================
 // ↓↓↓ 여기에 GAS 웹앱 배포 URL(/exec)을 붙여넣으세요 ↓↓↓
-const GAS_URL = "https://script.google.com/macros/s/AKfycby1zdlXhEzzLJqgvwCaK0-ZnQ_YS6ewkLrKKSWbbt37q9uM51ozTRAEpIcijfCpbpY/exec";
+const GAS_URL = "PASTE_YOUR_GAS_WEB_APP_URL_HERE";
 // 예: https://script.google.com/macros/s/AKfy...../exec
 
 const DB_THRESHOLD = 65; // dB 만점 기준(참고용 표시). 실제 채점은 교사 화면 설정값 사용
@@ -143,7 +143,7 @@ function toast(msg, kind){
 // ================= 상태 =================
 let roster=[], micGranted=false, current=null, selectedTopic=null, recording=false;
 let stream=null, recorder=null, chunks=[], ctx=null, analyser=null, rafDb=null, rafTimer=null;
-let accMs=0, startT=0, running=false, dbSum=0, dbCount=0;
+let accMs=0, startT=0, running=false, dbSum=0, dbCount=0, dbPeak=0;
 let recoverTimer=null, recoverInterval=null, awaitingRecover=false;
 
 const $ = id => document.getElementById(id);
@@ -247,7 +247,7 @@ function enterStage(info){
 }
 
 function resetTimer(){
-  accMs=0; running=false; dbSum=0; dbCount=0;
+  accMs=0; running=false; dbSum=0; dbCount=0; dbPeak=0;
   $('timer').textContent='0:00'; $('dbBar').style.width='0%'; $('dbNow').textContent='-- dB';
   $('recDot').classList.add('hidden'); $('recDot').classList.remove('flex'); $('stopHint').classList.add('hidden');
 }
@@ -283,6 +283,9 @@ async function startRecording(){
   $('stopHint').classList.remove('hidden');
 }
 
+// 침묵으로 간주할 기준선(dB). 이 값 이하(숨소리·정적)는 평균에서 제외.
+const SILENCE_FLOOR = 55;
+
 function measureDb(){
   const buf=new Uint8Array(analyser.fftSize);
   const loop=()=>{
@@ -291,7 +294,9 @@ function measureDb(){
     let sum=0; for(let i=0;i<buf.length;i++){ const v=(buf[i]-128)/128; sum+=v*v; }
     const rms=Math.sqrt(sum/buf.length);
     let db=20*Math.log10(rms)+94; if(!isFinite(db)||db<0) db=0;
-    if(running){ dbSum+=db; dbCount++; }
+    // 발화 구간(침묵보다 큰 소리)만 평균에 반영 → '말할 때 크기'를 정확히 측정
+    if(running && db>=SILENCE_FLOOR){ dbSum+=db; dbCount++; }
+    if(running && db>dbPeak){ dbPeak=db; }
     const pct=Math.max(0,Math.min(100,(db/90)*100));
     const bar=$('dbBar'); bar.style.width=pct+'%';
     bar.style.backgroundColor = db>=DB_THRESHOLD ? '#0f766e' : '#f59e0b';
@@ -331,13 +336,14 @@ async function finalize(){
   if(ctx){ try{ctx.close();}catch(e){} ctx=null; }
 
   const timeSec=Math.round(accMs/1000);
-  const avgDb=dbCount?Math.round(dbSum/dbCount):0;
+  const avgDb=dbCount?Math.round(dbSum/dbCount):0;  // 발화 구간 평균
+  const peakDb=Math.round(dbPeak);                   // 순간 최댓값
   const blob=new Blob(chunks,{type:(chunks[0]&&chunks[0].type)||'audio/webm'});
 
   $('saving').classList.remove('hidden');
   const base64=await blobToBase64(blob);
   const payload={ classId:current.classId, studentId:current.studentId, name:current.name,
-    topic:selectedTopic, timeSec:timeSec, avgDb:avgDb, audioBase64:base64, mimeType:blob.type, ext:'webm' };
+    topic:selectedTopic, timeSec:timeSec, avgDb:avgDb, peakDb:peakDb, audioBase64:base64, mimeType:blob.type, ext:'webm' };
   try{
     const res=await apiSaveStudentAudio(payload);
     $('saving').classList.add('hidden');
