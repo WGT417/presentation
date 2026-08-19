@@ -27,7 +27,7 @@
 </style>
 </head>
 <body>
-<div style="position:fixed;right:8px;bottom:8px;z-index:9999;font-size:10px;color:#94a3b8">student v3 · 발화평균dB</div>
+<div style="position:fixed;right:8px;bottom:8px;z-index:9999;font-size:10px;color:#94a3b8">student v4 · 경량녹음·백그라운드</div>
 
 <script>
 // ================= 설정 =================
@@ -266,7 +266,10 @@ async function startRecording(){
     else if(MediaRecorder.isTypeSupported('audio/webm')) mime='audio/webm';
     else if(MediaRecorder.isTypeSupported('audio/ogg')) mime='audio/ogg';
   }
-  recorder=new MediaRecorder(stream, {mimeType:mime});
+  // 음성용 저비트레이트(32kbps) → 파일 크기 약 1/4, 업로드 속도·성공률 향상. 말소리 명료도는 충분.
+  let recOpts={mimeType:mime, audioBitsPerSecond:32000};
+  try{ recorder=new MediaRecorder(stream, recOpts); }
+  catch(e){ recorder=new MediaRecorder(stream, {mimeType:mime}); }  // 옵션 미지원 브라우저 대비
   recorder.ondataavailable=e=>{ if(e.data&&e.data.size>0) chunks.push(e.data); };
   recorder.onstop=finalize;
   recorder.start(200);
@@ -339,28 +342,36 @@ async function finalize(){
   const avgDb=dbCount?Math.round(dbSum/dbCount):0;  // 발화 구간 평균
   const peakDb=Math.round(dbPeak);                   // 순간 최댓값
   const blob=new Blob(chunks,{type:(chunks[0]&&chunks[0].type)||'audio/webm'});
+  // 다음 학생으로 바뀌어도 안전하도록 현재 학생 정보를 복사해 둠
+  const who={ classId:current.classId, studentId:current.studentId, name:current.name, topic:selectedTopic };
 
-  $('saving').classList.remove('hidden');
-  const base64=await blobToBase64(blob);
-  const payload={ classId:current.classId, studentId:current.studentId, name:current.name,
-    topic:selectedTopic, timeSec:timeSec, avgDb:avgDb, peakDb:peakDb, audioBase64:base64, mimeType:blob.type, ext:'webm' };
+  // 화면은 즉시 완료 처리 → 학생 대기 없음. 업로드는 백그라운드에서 진행.
+  toast('발표가 완료되었습니다');
+  resetForNext();
+  uploadInBackground(blob, timeSec, avgDb, peakDb, who);
+}
+
+// 백그라운드 업로드 (실패 시 로컬 다운로드 폴백)
+async function uploadInBackground(blob, timeSec, avgDb, peakDb, who){
   try{
+    const base64=await blobToBase64(blob);
+    const payload={ classId:who.classId, studentId:who.studentId, name:who.name,
+      topic:who.topic, timeSec:timeSec, avgDb:avgDb, peakDb:peakDb,
+      audioBase64:base64, mimeType:blob.type, ext:'webm' };
     const res=await apiSaveStudentAudio(payload);
-    $('saving').classList.add('hidden');
     if(res&&res.ok){
-      if(!res.uploaded){ downloadFallback(blob); toast('저장됨. 녹음은 이 컴퓨터에 내려받았습니다','warn'); }
-      else toast('발표가 완료되었습니다');
-      setTimeout(resetForNext,1200);
-    } else throw new Error(res&&res.error||'저장 실패');
+      if(!res.uploaded){ downloadFallbackFor(blob, who); toast(who.name+' 녹음은 이 컴퓨터에 저장됨','warn'); }
+      // 성공 시엔 조용히 넘어감(이미 완료 안내함)
+    } else {
+      downloadFallbackFor(blob, who); toast(who.name+' 저장 실패 → 로컬 저장','error');
+    }
   }catch(e){
-    $('saving').classList.add('hidden'); downloadFallback(blob);
-    toast('네트워크 오류. 녹음을 이 컴퓨터에 내려받았습니다','error');
-    setTimeout(resetForNext,1600);
+    downloadFallbackFor(blob, who); toast(who.name+' 네트워크 오류 → 로컬 저장','error');
   }
 }
 
 function blobToBase64(blob){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onloadend=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); }); }
-function downloadFallback(blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=classLabel(current.classId).replace(/ /g,'')+current.studentId+'번_'+current.name+'.webm'; document.body.appendChild(a); a.click(); a.remove(); }
+function downloadFallbackFor(blob, who){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=classLabel(who.classId).replace(/ /g,'')+who.studentId+'번_'+who.name+'.webm'; document.body.appendChild(a); a.click(); a.remove(); }
 
 function resetForNext(){
   window.removeEventListener('keydown', keyHandler);
