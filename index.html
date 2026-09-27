@@ -4,38 +4,150 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>발표 수행평가 · 학생</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <style>
+  :root{
+    --ink:#1E293B; --sub:#64748B; --faint:#94A3B8; --line:#CBD5E1;
+    --brand:#4F46E5; --brand-d:#312E81; --brand-l:#EEF2FF;
+    --amber:#D97706; --rose:#E11D48;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
   body{
     font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    color:var(--ink);
+    word-break:keep-all; overflow-wrap:anywhere;
     background:
       radial-gradient(1200px 600px at 10% -10%, #c7d2fe55, transparent),
       radial-gradient(1000px 600px at 110% 10%, #99f6e455, transparent),
       linear-gradient(180deg,#f1f5f9,#e2e8f0);
-    min-height:100vh; color:#1E293B;
+    background-attachment:fixed;
   }
-  .glass{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.6);box-shadow:0 10px 30px -10px rgba(30,41,59,.25);}
-  .glass-dark{background:linear-gradient(135deg,#312E81,#4F46E5);color:#fff;box-shadow:0 20px 40px -12px rgba(49,46,129,.5);}
-  .btn{transition:all .15s ease;user-select:none;} .btn:active{transform:scale(.97);}
-  .timer-num{font-variant-numeric:tabular-nums;letter-spacing:.02em;}
-  .fade-in{animation:fade .3s ease;} @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
-  .pulse-rec{animation:pulse 1.2s infinite;} @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
-  .db-bar{transition:width .1s linear, background-color .2s;}
-  .toast{animation:slideup .3s ease;} @keyframes slideup{from{opacity:0;transform:translate(-50%,20px);}to{opacity:1;transform:translate(-50%,0);}}
-  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;}}
+  .hidden{display:none!important}
+  .invis{visibility:hidden}
+
+  /* ---------- 레이아웃: 왼쪽 본문 + 오른쪽 안내 (항상 나란히) ---------- */
+  .page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .layout{display:grid;gap:20px;width:100%;align-items:center}
+  .layout.sel{grid-template-columns:minmax(0,440px) minmax(220px,300px);max-width:760px}
+  .layout.stage{grid-template-columns:minmax(0,1fr) minmax(220px,300px);max-width:1000px}
+  @media (max-width:560px){ .layout.sel,.layout.stage{grid-template-columns:1fr} }
+
+  .glass{background:rgba(255,255,255,.76);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.7);box-shadow:0 10px 30px -10px rgba(30,41,59,.25);border-radius:24px}
+  .dark{background:linear-gradient(135deg,var(--brand-d),var(--brand));color:#fff}
+
+  /* ---------- 첫 화면 ---------- */
+  .card{padding:32px}
+  .head{text-align:center;margin-bottom:22px}
+  .icon-tile{width:56px;height:56px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;
+    margin-bottom:12px;box-shadow:0 14px 28px -12px rgba(49,46,129,.55)}
+  h1{font-size:24px;font-weight:700}
+  .sub{color:var(--sub);font-size:14px;margin-top:4px}
+  label{display:block;font-size:14px;font-weight:600;color:#475569;margin-bottom:6px}
+  select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.9);
+    font:inherit;font-size:15px;color:var(--ink);margin-bottom:16px;outline:none}
+  select:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(79,70,229,.2)}
+
+  .btn{display:block;width:100%;border:none;font:inherit;cursor:pointer;user-select:none;
+    transition:transform .15s ease,opacity .15s ease,background .15s ease,border-color .15s ease}
+  .btn:active{transform:scale(.97)}
+  .btn:focus-visible{outline:3px solid rgba(79,70,229,.45);outline-offset:2px}
+  .btn-mic{padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.9);font-weight:600;color:#334155}
+  .btn-mic:hover{background:#fff}
+  .btn-mic.ok{background:#ECFDF5;border-color:#6EE7B7;color:#047857}
+  .mic-row{margin-bottom:16px}
+  .hint{font-size:12px;color:var(--faint);margin-top:6px;text-align:center}
+  .err{color:var(--rose)}
+  .btn-primary{padding:16px;border-radius:16px;font-weight:700;font-size:18px;box-shadow:0 20px 40px -14px rgba(49,46,129,.55)}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed}
+
+  /* ---------- 안내 패널 ---------- */
+  .guide{padding:28px 26px;display:flex;flex-direction:column;justify-content:center}
+  .guide-title{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;color:var(--brand-d);margin-bottom:18px}
+  .guide-title .tile{width:32px;height:32px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .steps{list-style:none;display:flex;flex-direction:column;gap:16px}
+  .steps li{display:flex;gap:10px;font-size:16px;line-height:1.6;color:#334155}
+  .steps .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--brand-l);color:var(--brand);
+    font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+  .quote{display:block;margin-top:6px;padding:8px 10px;background:rgba(238,242,255,.85);border-left:3px solid var(--brand);
+    border-radius:6px;color:#475569;font-size:14px;line-height:1.55}
+  kbd{display:inline-block;padding:0 8px;border-radius:6px;background:var(--ink);color:#fff;font:inherit;font-size:14px;font-weight:700;line-height:1.7}
+  kbd.amber{background:var(--amber)}
+
+  /* ---------- 발표 화면 ---------- */
+  .stage-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .badge{align-self:center;padding:6px 16px;border-radius:999px;font-weight:600;font-size:14px;color:#334155}
+  .topics{padding:18px 20px}
+  .topics-h{text-align:center;font-size:14px;font-weight:600;color:var(--sub);margin-bottom:12px}
+  .topic-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  @media (max-width:560px){ .topic-grid{grid-template-columns:1fr} }
+  @media (max-width:900px){ .topic-opt{font-size:14px;padding:12px 10px} }
+  .topic-opt{padding:14px 12px;border-radius:14px;border:2px solid #E2E8F0;background:rgba(255,255,255,.85);
+    font-weight:600;font-size:15px;line-height:1.4;text-align:left;color:var(--ink)}
+  .topic-opt:hover{border-color:#A5B4FC}
+  .topic-opt.sel{border-color:var(--brand);background:var(--brand-l)}
+  .topic-opt.locked{opacity:.45;pointer-events:none}
+  .topic-opt.sel.locked{opacity:1}
+
+  .rec-card{padding:22px 28px;text-align:center}
+  .rec-dot{display:flex;justify-content:center;align-items:center;gap:8px;color:#DC2626;font-weight:700;height:22px}
+  .rec-dot i{width:12px;height:12px;border-radius:50%;background:#DC2626;animation:pulse 1.2s infinite}
+  .timer{font-variant-numeric:tabular-nums;font-weight:900;font-size:clamp(60px,13vh,110px);line-height:1.05;
+    letter-spacing:.02em;color:var(--ink);margin:4px 0 6px}
+  .timer-sub{color:var(--faint);font-size:14px;margin-bottom:14px}
+  .db-row{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-bottom:4px}
+  .db-track{height:12px;border-radius:999px;background:#E2E8F0;overflow:hidden;margin-bottom:18px}
+  .db-bar{height:100%;width:0;border-radius:999px;background:#14B8A6;transition:width .1s linear,background-color .2s}
+  .btn-rec{padding:18px;border-radius:16px;font-weight:700;font-size:20px;box-shadow:0 20px 40px -14px rgba(49,46,129,.55)}
+  .btn-rec.busy{opacity:.6;pointer-events:none}
+  .glyph{display:inline-block;width:14px;height:14px;border-radius:50%;background:#F87171;margin-right:10px;vertical-align:-1px}
+  .glyph.stop{border-radius:3px;background:#fff}
+  .stop-hint{margin-top:12px;color:var(--sub);font-size:14px}
+
+  /* ---------- 팝업 ---------- */
+  .overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+    background:rgba(15,23,42,.4);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .pop{padding:32px;text-align:center;max-width:380px;margin:0 24px}
+  .pop .big{font-size:40px;line-height:1;color:var(--amber)}
+  .pop h3{font-size:20px;font-weight:700;margin:10px 0 6px}
+  .pop p{color:#475569}
+  .count{font-size:48px;font-weight:900;color:var(--amber);font-variant-numeric:tabular-nums;margin-top:12px}
+  .small{font-size:12px;color:var(--faint);margin-top:6px}
+  .spinner{width:40px;height:40px;border:4px solid #E0E7FF;border-top-color:var(--brand);border-radius:50%;
+    animation:spin .8s linear infinite;margin:0 auto 12px}
+
+  .toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:60;padding:12px 24px;border-radius:16px;
+    color:#fff;font-weight:600;box-shadow:0 20px 40px -12px rgba(0,0,0,.35);animation:slideup .3s ease;max-width:90vw}
+  .ver{position:fixed;right:8px;bottom:6px;font-size:10px;color:var(--faint)}
+
+  .fade-in{animation:fade .3s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes slideup{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+
+  /* 세로가 짧은 노트북 화면에서도 한 화면에 들어오도록 */
+  @media (max-height:720px){
+    .page{padding:12px}
+    .card{padding:24px}
+    .guide{padding:22px 20px}
+    .topics{padding:14px 16px}
+    .rec-card{padding:16px 22px}
+    .btn-rec{padding:14px}
+    .steps{gap:12px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div style="position:fixed;right:8px;bottom:8px;z-index:9999;font-size:10px;color:#94a3b8">student v4 · 경량녹음·백그라운드</div>
+<div class="ver">student v5</div>
 
 <script>
 // ================= 설정 =================
-// ↓↓↓ 여기에 GAS 웹앱 배포 URL(/exec)을 붙여넣으세요 ↓↓↓
+// GAS 웹앱 배포 URL(/exec). 배포 관리의 '웹 앱 URL'과 같은지 확인하세요.
 const GAS_URL = "https://script.google.com/macros/s/AKfycby1zdlXhEzzLJqgvwCaK0-ZnQ_YS6ewkLrKKSWbbt37q9uM51ozTRAEpIcijfCpbpY/exec";
-// 예: https://script.google.com/macros/s/AKfy...../exec
 
-const DB_THRESHOLD = 65; // dB 만점 기준(참고용 표시). 실제 채점은 교사 화면 설정값 사용
+const DB_THRESHOLD = 65; // dB 막대 색 표시용(참고). 실제 채점은 교사 화면 설정값 사용
 const CLASSES = ['3-1','3-2','3-3','3-4','3-5','3-6','3-7','3-8'];
 const TOPICS = {
   '1':'① 고교 진학 후 학업 계획',
@@ -45,13 +157,12 @@ const TOPICS = {
 function classLabel(c){ return '3학년 '+c.split('-')[1]+'반'; }
 
 // ================= GAS 통신 (fetch) =================
-// 명렬 조회: GET (?api=getStudentList&classId=3-4)
 async function apiGetStudentList(classId){
   const url = GAS_URL + '?api=getStudentList&classId=' + encodeURIComponent(classId);
   const res = await fetch(url, { method:'GET' });
   return await res.json();
 }
-// 녹음/데이터 저장: POST (text/plain 으로 보내 CORS 프리플라이트 회피)
+// text/plain 으로 보내 CORS 프리플라이트 회피
 async function apiSaveStudentAudio(data){
   const res = await fetch(GAS_URL, {
     method:'POST',
@@ -63,79 +174,106 @@ async function apiSaveStudentAudio(data){
 
 function toast(msg, kind){
   const el=document.createElement('div');
-  const bg = kind==='error' ? 'linear-gradient(135deg,#dc2626,#b91c1c)' :
-             kind==='warn'  ? 'linear-gradient(135deg,#d97706,#b45309)' :
-                              'linear-gradient(135deg,#0f766e,#15803d)';
-  el.className='toast fixed left-1/2 bottom-8 z-50 px-6 py-3 rounded-2xl text-white font-semibold shadow-2xl';
-  el.style.background=bg; el.style.transform='translateX(-50%)'; el.textContent=msg;
+  el.className='toast';
+  el.style.background = kind==='error' ? 'linear-gradient(135deg,#dc2626,#b91c1c)' :
+                        kind==='warn'  ? 'linear-gradient(135deg,#d97706,#b45309)' :
+                                         'linear-gradient(135deg,#0f766e,#15803d)';
+  el.textContent=msg;
   document.body.appendChild(el);
   setTimeout(()=>{el.style.transition='opacity .4s';el.style.opacity='0';setTimeout(()=>el.remove(),400);}, kind==='error'?4200:2600);
 }
 </script>
 
-<!-- 학생 식별 화면 -->
-<div id="selView" class="min-h-screen flex items-center justify-center p-6 fade-in">
-  <div class="glass rounded-3xl p-8 w-full max-w-md">
-    <div class="text-center mb-6">
-      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl glass-dark mb-3"><i class="fa-solid fa-microphone-lines text-2xl"></i></div>
-      <h1 class="text-2xl font-bold">발표 준비</h1>
-      <p class="text-slate-500 mt-1 text-sm">본인의 반과 이름을 선택하세요</p>
-    </div>
-    <label class="block text-sm font-semibold text-slate-600 mb-1">반</label>
-    <select id="selClass" class="w-full mb-4 px-4 py-3 rounded-xl border border-slate-300 bg-white/80 focus:ring-2 focus:ring-indigo-400 outline-none"></select>
-    <label class="block text-sm font-semibold text-slate-600 mb-1">이름</label>
-    <select id="selName" class="w-full mb-4 px-4 py-3 rounded-xl border border-slate-300 bg-white/80 focus:ring-2 focus:ring-indigo-400 outline-none"><option value="">반을 먼저 선택하세요</option></select>
+<!-- ===================== 첫 화면: 반·이름 선택 ===================== -->
+<div id="selView" class="page fade-in">
+  <div class="layout sel">
+    <div class="glass card">
+      <div class="head">
+        <div class="icon-tile dark">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+        </div>
+        <h1>발표 준비</h1>
+        <p class="sub">본인의 반과 이름을 선택하세요</p>
+      </div>
+      <label for="selClass">반</label>
+      <select id="selClass"></select>
+      <label for="selName">이름</label>
+      <select id="selName"><option value="">반을 먼저 선택하세요</option></select>
 
-    <div id="micRow" class="mb-4">
-      <button id="micBtn" class="btn w-full py-3 rounded-xl bg-white/80 border border-slate-300 font-semibold text-slate-700 hover:bg-white"><i class="fa-solid fa-microphone mr-2"></i>마이크 권한 허용하기</button>
-      <p id="micStatus" class="text-xs text-slate-400 mt-1.5 text-center">녹음을 위해 먼저 마이크를 허용해 주세요</p>
+      <div class="mic-row">
+        <button id="micBtn" class="btn btn-mic">마이크 권한 허용하기</button>
+        <p id="micStatus" class="hint">녹음을 위해 먼저 마이크를 허용해 주세요</p>
+      </div>
+
+      <button id="startBtn" class="btn btn-primary dark" disabled>발표 시작하기</button>
     </div>
 
-    <button id="startBtn" class="btn glass-dark w-full py-4 rounded-2xl font-bold text-lg disabled:opacity-40" disabled>발표 시작하기</button>
+    <aside class="glass guide" aria-label="발표 순서 안내">
+      <div class="guide-title">
+        <span class="tile dark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></span>
+        발표 순서
+      </div>
+      <ol class="steps">
+        <li><span class="n">1</span><span>중앙의 드롭다운에서 <b>본인 이름</b>을 선택하세요.</span></li>
+        <li><span class="n">2</span><span><b>[발표 시작하기]</b>를 클릭하세요.</span></li>
+      </ol>
+    </aside>
   </div>
 </div>
 
-<!-- 발표 화면 -->
-<div id="stageView" class="hidden min-h-screen flex-col items-center justify-center p-6">
-  <div class="w-full max-w-2xl">
-    <div class="text-center mb-5"><span id="badge" class="inline-block px-4 py-1.5 rounded-full glass text-slate-700 font-semibold text-sm"></span></div>
+<!-- ===================== 발표 화면 ===================== -->
+<div id="stageView" class="page hidden">
+  <div class="layout stage">
+    <div class="stage-col">
+      <span id="badge" class="glass badge"></span>
 
-    <div id="topicBox" class="glass rounded-3xl p-6 mb-5 fade-in">
-      <p class="text-center text-sm font-semibold text-slate-500 mb-3"><i class="fa-solid fa-list-check mr-1"></i> 발표 주제를 선택하세요</p>
-      <div id="topicOpts" class="grid gap-3"></div>
-    </div>
-
-    <div class="glass rounded-3xl p-8 text-center">
-      <div id="recDot" class="hidden justify-center items-center gap-2 mb-3 text-red-600 font-bold"><span class="w-3 h-3 rounded-full bg-red-600 pulse-rec inline-block"></span> 녹음 중</div>
-      <div id="timer" class="timer-num text-7xl md:text-8xl font-black text-slate-800 mb-2">0:00</div>
-      <p class="text-slate-400 text-sm mb-5">권장 발표 시간 · 1분 30초 (85~95초)</p>
-      <div class="mb-6">
-        <div class="flex justify-between text-xs text-slate-400 mb-1"><span>음성 크기</span><span id="dbNow">-- dB</span></div>
-        <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden"><div id="dbBar" class="db-bar h-full rounded-full bg-teal-500" style="width:0%"></div></div>
+      <div class="glass topics">
+        <p class="topics-h">발표 주제를 선택하세요</p>
+        <div id="topicOpts" class="topic-grid"></div>
       </div>
-      <button id="recBtn" class="btn glass-dark w-full py-5 rounded-2xl font-bold text-xl"><i class="fa-solid fa-circle mr-2 text-red-400"></i> 녹음 시작</button>
-      <p id="stopHint" class="hidden text-slate-500 text-sm mt-4">발표가 끝나면 <b class="px-2 py-0.5 bg-slate-800 text-white rounded">스페이스바</b>를 누르세요</p>
+
+      <div class="glass rec-card">
+        <div id="recDot" class="rec-dot invis"><i></i> 녹음 중</div>
+        <div id="timer" class="timer">0:00</div>
+        <p class="timer-sub">권장 발표 시간 · 1분 30초 (85~95초)</p>
+        <div class="db-row"><span>음성 크기</span><span id="dbNow">-- dB</span></div>
+        <div class="db-track"><div id="dbBar" class="db-bar"></div></div>
+        <button id="recBtn" class="btn btn-rec dark"><span class="glyph"></span>녹음 시작</button>
+        <p id="stopHint" class="stop-hint invis">발표가 끝나면 <kbd>스페이스바</kbd>를 누르세요</p>
+      </div>
     </div>
+
+    <aside class="glass guide" aria-label="발표 순서 안내">
+      <div class="guide-title">
+        <span class="tile dark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></span>
+        발표 순서
+      </div>
+      <ol class="steps">
+        <li><span class="n">1</span><span>본인이 고른 <b>발표 주제</b>를 클릭하세요.</span></li>
+        <li><span class="n">2</span><span><b>인사</b><span class="quote">"안녕하십니까, O학년 O반 O번 OOO입니다. 발표 시작하겠습니다."</span></span></li>
+        <li><span class="n">3</span><span><b>[녹음 시작]</b>을 클릭하고 발표하세요. 발표가 끝나면 <kbd>스페이스바</kbd>를 누르세요.</span></li>
+      </ol>
+    </aside>
   </div>
 </div>
 
 <!-- R키 복구 팝업 -->
-<div id="recoverPop" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-  <div class="glass rounded-3xl p-8 text-center max-w-sm mx-6 fade-in">
-    <i class="fa-solid fa-rotate-left text-4xl text-amber-500 mb-3"></i>
-    <h3 class="text-xl font-bold mb-1">발표를 멈췄습니다</h3>
-    <p class="text-slate-600 mb-4">실수라면 <b class="px-2 py-0.5 bg-amber-500 text-white rounded">R</b> 키를 눌러 이어서 발표하세요</p>
-    <div class="text-5xl font-black text-amber-500 timer-num" id="recoverCount">3</div>
-    <p class="text-xs text-slate-400 mt-2">시간이 지나면 자동으로 저장됩니다</p>
+<div id="recoverPop" class="overlay hidden">
+  <div class="glass pop fade-in">
+    <div class="big">↺</div>
+    <h3>발표를 멈췄습니다</h3>
+    <p>실수라면 <kbd class="amber">R</kbd> 키를 눌러 이어서 발표하세요</p>
+    <div class="count" id="recoverCount">3</div>
+    <p class="small">시간이 지나면 자동으로 저장됩니다</p>
   </div>
 </div>
 
-<!-- 저장 중 -->
-<div id="saving" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-  <div class="glass rounded-3xl p-8 text-center max-w-sm mx-6">
-    <i class="fa-solid fa-spinner fa-spin text-4xl text-indigo-500 mb-3"></i>
-    <p class="font-semibold text-lg">저장하는 중입니다…</p>
-    <p class="text-slate-400 text-sm mt-1">잠시만 기다려 주세요</p>
+<!-- 저장 중 (예비) -->
+<div id="saving" class="overlay hidden">
+  <div class="glass pop">
+    <div class="spinner"></div>
+    <p style="font-weight:600;font-size:18px;color:var(--ink)">저장하는 중입니다…</p>
+    <p class="small">잠시만 기다려 주세요</p>
   </div>
 </div>
 
@@ -147,6 +285,8 @@ let accMs=0, startT=0, running=false, dbSum=0, dbCount=0, dbPeak=0;
 let recoverTimer=null, recoverInterval=null, awaitingRecover=false;
 
 const $ = id => document.getElementById(id);
+const REC_IDLE = '<span class="glyph"></span>녹음 시작';
+const REC_BUSY = '<span class="glyph stop"></span>발표 중…';
 
 // ================= 초기화 =================
 document.addEventListener('DOMContentLoaded', ()=>{
@@ -197,27 +337,27 @@ async function requestMic(){
   btn.disabled=true; st.textContent='권한 요청 중… 팝업에서 "허용"을 눌러주세요';
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     micGranted=false; btn.disabled=false;
-    st.innerHTML='<span class="text-rose-500">이 브라우저는 마이크를 지원하지 않습니다. 크롬을 사용해 주세요.</span>';
+    st.innerHTML='<span class="err">이 브라우저는 마이크를 지원하지 않습니다. 크롬을 사용해 주세요.</span>';
     return;
   }
   try{
     const s=await navigator.mediaDevices.getUserMedia({audio:true});
     s.getTracks().forEach(t=>t.stop());
     micGranted=true;
-    btn.innerHTML='<i class="fa-solid fa-circle-check mr-2"></i>마이크 허용됨';
-    btn.classList.remove('bg-white/80','border-slate-300','text-slate-700');
-    btn.classList.add('bg-emerald-50','border-emerald-300','text-emerald-700');
+    btn.textContent='✓ 마이크 허용됨';
+    btn.classList.add('ok');
     st.textContent='마이크가 준비되었습니다';
   }catch(e){
     micGranted=false; btn.disabled=false;
     const name=(e&&e.name)||'Error';
-    btn.innerHTML='<i class="fa-solid fa-microphone-slash mr-2"></i>다시 허용하기';
+    btn.textContent='다시 허용하기';
+    btn.classList.remove('ok');
     if(name==='NotAllowedError'||name==='SecurityError'){
-      st.innerHTML='<span class="text-rose-500">권한이 거부되었습니다. 주소창 오른쪽 마이크 아이콘 → 허용으로 바꾼 뒤 다시 눌러주세요.</span>';
+      st.innerHTML='<span class="err">권한이 거부되었습니다. 주소창 오른쪽 마이크 아이콘 → 허용으로 바꾼 뒤 다시 눌러주세요.</span>';
     }else if(name==='NotFoundError'){
-      st.innerHTML='<span class="text-rose-500">마이크 장치를 찾을 수 없습니다. 연결을 확인해 주세요.</span>';
+      st.innerHTML='<span class="err">마이크 장치를 찾을 수 없습니다. 연결을 확인해 주세요.</span>';
     }else{
-      st.innerHTML='<span class="text-rose-500">마이크 오류('+name+'). 다시 시도해 주세요.</span>';
+      st.innerHTML='<span class="err">마이크 오류('+name+'). 다시 시도해 주세요.</span>';
     }
   }
   refreshStart();
@@ -227,17 +367,17 @@ async function requestMic(){
 function enterStage(info){
   current=info; selectedTopic=null;
   $('selView').classList.add('hidden');
-  const stage=$('stageView'); stage.classList.remove('hidden'); stage.classList.add('flex');
+  $('stageView').classList.remove('hidden');
   $('badge').textContent=classLabel(info.classId)+' · '+info.studentId+'번 '+info.name;
 
   const box=$('topicOpts');
-  box.innerHTML=Object.keys(TOPICS).map(k=>`<button data-topic="${k}" class="topic-opt btn text-left px-5 py-4 rounded-2xl border-2 border-slate-200 bg-white/70 font-semibold hover:border-indigo-300">${TOPICS[k]}</button>`).join('');
+  box.innerHTML=Object.keys(TOPICS).map(k=>`<button data-topic="${k}" class="btn topic-opt">${TOPICS[k]}</button>`).join('');
   box.querySelectorAll('.topic-opt').forEach(b=>{
     b.addEventListener('click',()=>{
       if(recording) return;
       selectedTopic=b.dataset.topic;
-      box.querySelectorAll('.topic-opt').forEach(x=>{x.classList.remove('border-indigo-500','bg-indigo-50');x.classList.add('border-slate-200');});
-      b.classList.add('border-indigo-500','bg-indigo-50'); b.classList.remove('border-slate-200');
+      box.querySelectorAll('.topic-opt').forEach(x=>x.classList.remove('sel'));
+      b.classList.add('sel');
     });
   });
 
@@ -249,7 +389,7 @@ function enterStage(info){
 function resetTimer(){
   accMs=0; running=false; dbSum=0; dbCount=0; dbPeak=0;
   $('timer').textContent='0:00'; $('dbBar').style.width='0%'; $('dbNow').textContent='-- dB';
-  $('recDot').classList.add('hidden'); $('recDot').classList.remove('flex'); $('stopHint').classList.add('hidden');
+  $('recDot').classList.add('invis'); $('stopHint').classList.add('invis');
 }
 
 async function startRecording(){
@@ -258,7 +398,7 @@ async function startRecording(){
   try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
   catch(e){ toast('마이크를 사용할 수 없습니다','error'); return; }
 
-  document.querySelectorAll('.topic-opt').forEach(b=>b.classList.add('opacity-50','pointer-events-none'));
+  document.querySelectorAll('.topic-opt').forEach(b=>b.classList.add('locked'));
   chunks=[];
   let mime='audio/webm';
   if(window.MediaRecorder && MediaRecorder.isTypeSupported){
@@ -266,10 +406,9 @@ async function startRecording(){
     else if(MediaRecorder.isTypeSupported('audio/webm')) mime='audio/webm';
     else if(MediaRecorder.isTypeSupported('audio/ogg')) mime='audio/ogg';
   }
-  // 음성용 저비트레이트(32kbps) → 파일 크기 약 1/4, 업로드 속도·성공률 향상. 말소리 명료도는 충분.
-  let recOpts={mimeType:mime, audioBitsPerSecond:32000};
-  try{ recorder=new MediaRecorder(stream, recOpts); }
-  catch(e){ recorder=new MediaRecorder(stream, {mimeType:mime}); }  // 옵션 미지원 브라우저 대비
+  // 음성용 저비트레이트(32kbps) → 파일 크기 약 1/4, 업로드 속도·성공률 향상
+  try{ recorder=new MediaRecorder(stream, {mimeType:mime, audioBitsPerSecond:32000}); }
+  catch(e){ recorder=new MediaRecorder(stream, {mimeType:mime}); }
   recorder.ondataavailable=e=>{ if(e.data&&e.data.size>0) chunks.push(e.data); };
   recorder.onstop=finalize;
   recorder.start(200);
@@ -280,10 +419,10 @@ async function startRecording(){
   measureDb();
 
   startT=performance.now(); running=true; recording=true; tickTimer();
-  $('recBtn').innerHTML='<i class="fa-solid fa-square mr-2"></i> 발표 중…';
-  $('recBtn').classList.add('opacity-60','pointer-events-none');
-  $('recDot').classList.remove('hidden'); $('recDot').classList.add('flex');
-  $('stopHint').classList.remove('hidden');
+  $('recBtn').innerHTML=REC_BUSY;
+  $('recBtn').classList.add('busy');
+  $('recDot').classList.remove('invis');
+  $('stopHint').classList.remove('invis');
 }
 
 // 침묵으로 간주할 기준선(dB). 이 값 이하(숨소리·정적)는 평균에서 제외.
@@ -297,7 +436,6 @@ function measureDb(){
     let sum=0; for(let i=0;i<buf.length;i++){ const v=(buf[i]-128)/128; sum+=v*v; }
     const rms=Math.sqrt(sum/buf.length);
     let db=20*Math.log10(rms)+94; if(!isFinite(db)||db<0) db=0;
-    // 발화 구간(침묵보다 큰 소리)만 평균에 반영 → '말할 때 크기'를 정확히 측정
     if(running && db>=SILENCE_FLOOR){ dbSum+=db; dbCount++; }
     if(running && db>dbPeak){ dbPeak=db; }
     const pct=Math.max(0,Math.min(100,(db/90)*100));
@@ -342,16 +480,14 @@ async function finalize(){
   const avgDb=dbCount?Math.round(dbSum/dbCount):0;  // 발화 구간 평균
   const peakDb=Math.round(dbPeak);                   // 순간 최댓값
   const blob=new Blob(chunks,{type:(chunks[0]&&chunks[0].type)||'audio/webm'});
-  // 다음 학생으로 바뀌어도 안전하도록 현재 학생 정보를 복사해 둠
   const who={ classId:current.classId, studentId:current.studentId, name:current.name, topic:selectedTopic };
 
-  // 화면은 즉시 완료 처리 → 학생 대기 없음. 업로드는 백그라운드에서 진행.
+  // 화면은 즉시 완료 → 업로드는 백그라운드
   toast('발표가 완료되었습니다');
   resetForNext();
   uploadInBackground(blob, timeSec, avgDb, peakDb, who);
 }
 
-// 백그라운드 업로드 (실패 시 로컬 다운로드 폴백)
 async function uploadInBackground(blob, timeSec, avgDb, peakDb, who){
   try{
     const base64=await blobToBase64(blob);
@@ -361,7 +497,6 @@ async function uploadInBackground(blob, timeSec, avgDb, peakDb, who){
     const res=await apiSaveStudentAudio(payload);
     if(res&&res.ok){
       if(!res.uploaded){ downloadFallbackFor(blob, who); toast(who.name+' 녹음은 이 컴퓨터에 저장됨','warn'); }
-      // 성공 시엔 조용히 넘어감(이미 완료 안내함)
     } else {
       downloadFallbackFor(blob, who); toast(who.name+' 저장 실패 → 로컬 저장','error');
     }
@@ -376,8 +511,8 @@ function downloadFallbackFor(blob, who){ const a=document.createElement('a'); a.
 function resetForNext(){
   window.removeEventListener('keydown', keyHandler);
   recorder=null; chunks=[]; recording=false; current=null; selectedTopic=null;
-  const stage=$('stageView'); stage.classList.add('hidden'); stage.classList.remove('flex');
-  const rb=$('recBtn'); rb.innerHTML='<i class="fa-solid fa-circle mr-2 text-red-400"></i> 녹음 시작'; rb.classList.remove('opacity-60','pointer-events-none');
+  $('stageView').classList.add('hidden');
+  const rb=$('recBtn'); rb.innerHTML=REC_IDLE; rb.classList.remove('busy');
   $('selView').classList.remove('hidden');
   $('selName').value=''; $('startBtn').disabled=true;
 }
